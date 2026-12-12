@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#f4f6f9">
+    <title>Мой Котик — Серийчик</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #f4f6f9);
+            --text-color: var(--tg-theme-text-color, #222222);
+            --card-bg: var(--tg-theme-secondary-bg-color, #ffffff);
+            --accent: #ff6b35;
+            --border-radius: 16px;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+            gap: 14px;
+        }
+        button { color: inherit; }
+        .header, .stage-card, .wardrobe {
+            width: 100%;
+            max-width: 420px;
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+        }
+        .stat-badge { font-weight: 700; font-size: 15px; }
+        .stage-card {
+            min-height: 290px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+        .speech-bubble {
+            min-height: 40px;
+            max-width: 90%;
+            padding: 10px 16px;
+            border-radius: 18px;
+            background: #fff3cd;
+            color: #664d03;
+            font-size: 14px;
+            font-weight: 500;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 8px 8px 0;
+            border-style: solid;
+            border-color: #fff3cd transparent transparent;
+        }
+        .cat-container {
+            width: 180px;
+            height: 180px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            cursor: pointer;
+            margin: 10px 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #cat-svg {
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-origin: bottom center;
+        }
+        #cat-svg.petted { transform: scale(1.08) rotate(-3deg); }
+        .cat-info { text-align: center; font-size: 13px; opacity: 0.8; }
+        .actions-grid {
+            width: 100%;
+            max-width: 420px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        button {
+            border: none;
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        button:active { transform: scale(0.97); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button:focus-visible { outline: 3px solid #222; outline-offset: 2px; }
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+            grid-column: span 2;
+            font-size: 16px;
+            padding: 14px;
+        }
+        .btn-feed { background: #28a745; color: #fff; }
+        .btn-restore { background: #dc3545; color: #fff; }
+        .wardrobe {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .wardrobe-row { display: flex; flex-direction: column; gap: 6px; }
+        .wardrobe-title { font-size: 13px; font-weight: 600; opacity: 0.85; }
+        .options-list {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 2px 2px 6px;
+        }
+        .chip {
+            flex: 0 0 auto;
+            padding: 7px 12px;
+            border-radius: 20px;
+            background: rgba(128, 128, 128, 0.12);
+            color: var(--text-color);
+            font-size: 13px;
+            white-space: nowrap;
+        }
+        .chip.active { background: var(--accent); color: #fff; }
+        .dev-controls {
+            width: 100%;
+            max-width: 420px;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 2px;
+        }
+        .btn-dev { background: rgba(128, 128, 128, 0.16); font-size: 12px; padding: 7px 10px; }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+        @media (max-width: 360px) {
+            body { padding: 12px; }
+            .header { padding: 12px; }
+            .stat-badge { font-size: 13px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="stat-badge">🔥 Огонек: <span id="streak-val">1</span> дн.</div>
+        <div class="stat-badge">❤️‍🩹 Восст.: <span id="restores-val">5</span>/5</div>
+    </header>
+
+    <main class="stage-card">
+        <div class="speech-bubble" id="speech-bubble" aria-live="polite">Мяу! Я только родился, согрей меня!</div>
+        <div class="cat-container" id="cat-container" role="button" tabindex="0" aria-label="Погладить котика">
+            <svg id="cat-svg" width="160" height="160" viewBox="0 0 200 200" aria-hidden="true">
+                <path id="cat-tail" d="M 140 155 Q 180 140 175 105" stroke="#ff9f43" stroke-width="14" stroke-linecap="round" fill="none"/>
+                <ellipse id="cat-body" cx="100" cy="145" rx="45" ry="40" fill="#ff9f43"/>
+                <path id="cloth-shirt" d="M 60 125 Q 100 135 140 125 L 145 165 Q 100 175 55 165 Z" fill="#3498db" style="display: none;"/>
+                <g id="cloth-scarf" style="display: none;">
+                    <rect x="68" y="108" width="64" height="14" rx="7" fill="#e74c3c"/>
+                    <path d="M 115 118 L 125 150 L 110 152 L 103 118 Z" fill="#c0392b"/>
+                </g>
+                <ellipse id="cat-paw-l" cx="78" cy="180" rx="14" ry="9" fill="#ff9f43" stroke="#00000015" stroke-width="2"/>
+                <ellipse id="cat-paw-r" cx="122" cy="180" rx="14" ry="9" fill="#ff9f43" stroke="#00000015" stroke-width="2"/>
+                <polygon id="cat-ear-l" points="60,65 50,25 85,48" fill="#ff9f43"/>
+                <polygon id="cat-ear-r" points="140,65 150,25 115,48" fill="#ff9f43"/>
+                <polygon points="62,60 55,33 80,50" fill="#ffb8b8"/>
+                <polygon points="138,60 145,33 120,50" fill="#ffb8b8"/>
+                <circle id="cat-head" cx="100" cy="80" r="42" fill="#ff9f43"/>
+                <circle cx="84" cy="76" r="6" fill="#2d3436"/>
+                <circle cx="116" cy="76" r="6" fill="#2d3436"/>
+                <circle cx="86" cy="74" r="2" fill="#fff"/>
+                <circle cx="118" cy="74" r="2" fill="#fff"/>
+                <polygon points="96,86 104,86 100,91" fill="#ff7675"/>
+                <path d="M 92 94 Q 96 99 100 94 Q 104 99 108 94" stroke="#2d3436" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <line x1="50" y1="82" x2="72" y2="85" stroke="#2d3436" stroke-width="2" stroke-linecap="round"/>
+                <line x1="50" y1="92" x2="72" y2="90" stroke="#2d3436" stroke-width="2" stroke-linecap="round"/>
+                <line x1="150" y1="82" x2="128" y2="85" stroke="#2d3436" stroke-width="2" stroke-linecap="round"/>
+                <line x1="150" y1="92" x2="128" y2="90" stroke="#2d3436" stroke-width="2" stroke-linecap="round"/>
+                <g id="acc-glasses" style="display: none;">
+                    <circle cx="84" cy="76" r="12" stroke="#222" stroke-width="3" fill="rgba(255,255,255,0.3)"/>
+                    <circle cx="116" cy="76" r="12" stroke="#222" stroke-width="3" fill="rgba(255,255,255,0.3)"/>
+                    <line x1="96" y1="76" x2="104" y2="76" stroke="#222" stroke-width="3"/>
+                </g>
+                <g id="acc-crown" style="display: none;">
+                    <polygon points="75,40 82,18 93,33 100,15 107,33 118,18 125,40" fill="#f1c40f" stroke="#d4ac0d" stroke-width="2"/>
+                </g>
+                <g id="acc-bow" style="display: none;">
+                    <polygon points="100,115 82,106 82,124" fill="#e84393"/>
+                    <polygon points="100,115 118,106 118,124" fill="#e84393"/>
+                    <circle cx="100" cy="115" r="5" fill="#fd79a8"/>
+                </g>
+            </svg>
+        </div>
+        <div class="cat-info" id="cat-stage-text">День 1 • Крошечный младенец</div>
+    </main>
+
+    <section class="actions-grid" aria-label="Уход за котиком">
+        <button class="btn-primary" id="checkin-button" type="button">🔥 Поддержать огонек</button>
+        <button class="btn-feed" id="feed-button" type="button">🐟 Покормить</button>
+        <button class="btn-restore" id="restore-button" type="button">❤️‍🩹 Вернуть огонек</button>
+    </section>
+
+    <section class="wardrobe" aria-label="Гардероб котика">
+        <div class="wardrobe-row">
+            <div class="wardrobe-title">Одежда</div>
+            <div class="options-list" role="group" aria-label="Выбрать одежду">
+                <button class="chip active" type="button" data-kind="clothes" data-item="none">Без одежды</button>
+                <button class="chip" type="button" data-kind="clothes" data-item="shirt">Футболка</button>
+                <button class="chip" type="button" data-kind="clothes" data-item="scarf">Шарфик</button>
+            </div>
+        </div>
+        <div class="wardrobe-row">
+            <div class="wardrobe-title">Аксессуары</div>
+            <div class="options-list" role="group" aria-label="Выбрать аксессуар">
+                <button class="chip active" type="button" data-kind="accessory" data-item="none">Без аксессуара</button>
+                <button class="chip" type="button" data-kind="accessory" data-item="glasses">Очки</button>
+                <button class="chip" type="button" data-kind="accessory" data-item="crown">Корона</button>
+                <button class="chip" type="button" data-kind="accessory" data-item="bow">Бантик</button>
+            </div>
+        </div>
+    </section>
+    <div class="dev-controls">
+        <button class="btn-dev" id="reset-button" type="button">Сбросить прогресс</button>
+    </div>
+    <div class="sr-only" id="status-message" aria-live="polite"></div>
+
+    <script>
+        (() => {
+            'use strict';
+
+            const STORAGE_KEY = 'my-cat-streak-v1';
+            const MAX_RESTORES = 5;
+            const initialState = {
+                streak: 1,
+                restores: MAX_RESTORES,
+                lastCheckin: '',
+                lostStreak: 0,
+                clothes: 'none',
+                accessory: 'none'
+            };
+            const messages = [
+                'Мур-мур! Как хорошо, что ты рядом!',
+                'Почеши за ушком, пожалуйста!',
+                'Я тебя тоже очень люблю!',
+                'Мяу! День становится лучше!'
+            ];
+            const speechBubble = document.getElementById('speech-bubble');
+            const catSvg = document.getElementById('cat-svg');
+            let state = loadState();
+
+            function dateKey(date) {
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+
+            function dayDifference(from, to) {
+                const parse = value => {
+                    const [year, month, day] = value.split('-').map(Number);
+                    return Date.UTC(year, month - 1, day);
+                };
+                return Math.round((parse(to) - parse(from)) / 86400000);
+            }
+
+            function loadState() {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (!saved) return { ...initialState };
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (!Number.isInteger(parsed.streak) || parsed.streak < 0 ||
+                        !Number.isInteger(parsed.restores) || parsed.restores < 0 || parsed.restores > MAX_RESTORES ||
+                        !Number.isInteger(parsed.lostStreak) || parsed.lostStreak < 0 ||
+                        !['none', 'shirt', 'scarf'].includes(parsed.clothes) ||
+                        !['none', 'glasses', 'crown', 'bow'].includes(parsed.accessory) ||
+                        typeof parsed.lastCheckin !== 'string') {
+                        throw new Error('Сохранённый прогресс котика повреждён.');
+                    }
+                    return { ...initialState, ...parsed };
+                } catch (error) {
+                    console.error('Не удалось загрузить прогресс котика:', error);
+                    speechBubble.textContent = 'Не удалось прочитать сохранённый прогресс. Сбрось его, чтобы начать заново.';
+                    return { ...initialState };
+                }
+            }
+
+            function saveState() {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            }
+
+            function say(message) {
+                speechBubble.textContent = message;
+                document.getElementById('status-message').textContent = message;
+            }
+
+            function render() {
+                const streak = document.getElementById('streak-val');
+                const restores = document.getElementById('restores-val');
+                const checkinButton = document.getElementById('checkin-button');
+                const restoreButton = document.getElementById('restore-button');
+                const today = dateKey(new Date());
+                streak.textContent = state.streak;
+                restores.textContent = state.restores;
+                checkinButton.disabled = state.lastCheckin === today;
+                checkinButton.textContent = checkinButton.disabled ? '✅ Огонек поддержан сегодня' : '🔥 Поддержать огонек';
+                restoreButton.disabled = state.restores === 0 || state.lostStreak === 0;
+                document.getElementById('cat-stage-text').textContent = stageText(state.streak);
+                document.getElementById('cloth-shirt').style.display = state.clothes === 'shirt' ? '' : 'none';
+                document.getElementById('cloth-scarf').style.display = state.clothes === 'scarf' ? '' : 'none';
+                document.getElementById('acc-glasses').style.display = state.accessory === 'glasses' ? '' : 'none';
+                document.getElementById('acc-crown').style.display = state.accessory === 'crown' ? '' : 'none';
+                document.getElementById('acc-bow').style.display = state.accessory === 'bow' ? '' : 'none';
+                document.querySelectorAll('.chip').forEach(chip => {
+                    const active = state[chip.dataset.kind] === chip.dataset.item;
+                    chip.classList.toggle('active', active);
+                    chip.setAttribute('aria-pressed', String(active));
+                });
+            }
+
+            function stageText(days) {
+                if (days >= 30) return `День ${days} • Взрослый котик`;
+                if (days >= 7) return `День ${days} • Подросший котёнок`;
+                return `День ${days} • Крошечный младенец`;
+            }
+
+            function checkIn() {
+                const today = dateKey(new Date());
+                if (state.lastCheckin === today) {
+                    say('Ты уже поддержал огонек сегодня. Приходи завтра!');
+                    return;
+                }
+                const daysSince = state.lastCheckin ? dayDifference(state.lastCheckin, today) : 1;
+                state.streak = !state.lastCheckin ? Math.max(1, state.streak) : daysSince === 1 ? state.streak + 1 : 1;
+                state.lastCheckin = today;
+                state.lostStreak = 0;
+                saveState();
+                render();
+                say('Ура! Огонек горит, а котик растёт. До встречи завтра!');
+            }
+
+            function restoreStreak() {
+                if (!state.lostStreak || !state.restores) return;
+                state.streak = state.lostStreak;
+                state.lostStreak = 0;
+                state.restores -= 1;
+                const yesterday = new Date();
+                yesterday.setDate(yesterday.getDate() - 1);
+                state.lastCheckin = dateKey(yesterday);
+                saveState();
+                render();
+                say('Огонек вернулся! Поддержи его сегодня, чтобы продолжить серию.');
+            }
+
+            function feedCat() {
+                say('Ням-ням! Спасибо за вкусную рыбку 🐟');
+                catSvg.classList.add('petted');
+                window.setTimeout(() => catSvg.classList.remove('petted'), 450);
+            }
+
+            function petCat() {
+                say(messages[Math.floor(Math.random() * messages.length)]);
+                catSvg.classList.add('petted');
+                window.setTimeout(() => catSvg.classList.remove('petted'), 450);
+            }
+
+            function resetProgress() {
+                if (!window.confirm('Сбросить огонек и гардероб? Это действие нельзя отменить.')) return;
+                state = { ...initialState };
+                saveState();
+                render();
+                say('Мяу! Я только родился, согрей меня!');
+            }
+
+            document.getElementById('checkin-button').addEventListener('click', checkIn);
+            document.getElementById('feed-button').addEventListener('click', feedCat);
+            document.getElementById('restore-button').addEventListener('click', restoreStreak);
+            document.getElementById('reset-button').addEventListener('click', resetProgress);
+            document.getElementById('cat-container').addEventListener('click', petCat);
+            document.getElementById('cat-container').addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    petCat();
+                }
+            });
+            document.querySelectorAll('.chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    state[chip.dataset.kind] = chip.dataset.item;
+                    saveState();
+                    render();
+                    say('Новый образ котику очень идёт!');
+                });
+            });
+
+            if (state.lastCheckin) {
+                const missedDays = dayDifference(state.lastCheckin, dateKey(new Date()));
+                if (missedDays > 1 && state.streak > 0 && state.lostStreak === 0) {
+                    state.lostStreak = state.streak;
+                    state.streak = 0;
+                    saveState();
+                }
+            }
+            render();
+
+            if (window.Telegram && window.Telegram.WebApp) {
+                window.Telegram.WebApp.ready();
+                window.Telegram.WebApp.expand();
+            }
+        })();
+    </script>
+</body>
+</html>
